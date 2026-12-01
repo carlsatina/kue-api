@@ -1,4 +1,5 @@
 import express from "express";
+import * as Sentry from "@sentry/node";
 import cors from "cors";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
@@ -73,5 +74,16 @@ app.use("/api/share-links", shareRoutes);
 app.use("/api/assistants", assistantRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/public", publicRoutes);
+
+// Reports 5xx errors to GlitchTip (no-op without SENTRY_DSN), then answers
+// with JSON so the frontend's api.js gets a readable error, not an HTML page.
+Sentry.setupExpressErrorHandler(app);
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err);
+  if (res.headersSent) return;
+  res.status(status).json({ error: status >= 500 ? "Internal server error" : err.message });
+});
 
 export default app;

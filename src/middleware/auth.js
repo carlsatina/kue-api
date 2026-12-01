@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { verifyToken } from "../utils/jwt.js";
 import prisma from "../lib/prisma.js";
 import { resolveWorkspace } from "../utils/access.js";
@@ -40,6 +41,9 @@ export async function requireAuth(req, res, next) {
     const { workspaceId, stale } = await resolveWorkspace(payload.id, user.activeWorkspace);
     req.user = payload;
     req.workspaceId = workspaceId;
+    // Attach to error reports (ids only, no email). No-op when Sentry is off.
+    Sentry.setUser({ id: payload.id });
+    Sentry.setTag("workspace_id", workspaceId);
 
     // Self-heal a dangling selection (e.g. the workspace was deleted or the
     // caller was removed) so they don't get stuck resolving to a lost workspace.
